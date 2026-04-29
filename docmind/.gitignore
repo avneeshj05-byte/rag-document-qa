@@ -1,0 +1,62 @@
+# ============================================================
+# DocMind — Root .gitignore
+# Covers both frontend and backend
+# ============================================================
+
+# ── Node / Frontend ──────────────────────────────────────────
+node_modules/
+dist/
+build/
+.next/
+out/
+.cache/
+.parcel-cache/
+*.local
+
+# Frontend env files (contain secrets)
+frontend/.env
+frontend/.env.local
+frontend/.env.*.local
+
+# ── Python / Backend ─────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyo
+*.pyd
+.Python
+env/
+venv/
+.venv/
+ENV/
+pip-log.txt
+pip-delete-this-directory.txt
+*.egg-info/
+.eggs/
+dist/
+build/
+
+# Backend env files (contain secrets)
+backend/.env
+backend/.env.local
+
+# ── Uploads & Vector Store (runtime data) ────────────────────
+backend/uploads/*
+backend/vectorstore/*
+!backend/uploads/.gitkeep
+!backend/vectorstore/.gitkeep
+
+# ── Logs ─────────────────────────────────────────────────────
+*.log
+logs/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# ── OS & Editor ──────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo

@@ -1,0 +1,1224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta name="api-url" content="http://localhost:8000"/>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>DocMind — AI Document Intelligence</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #0c0c0c;
+  --bg2: #111111;
+  --surface: #171717;
+  --border: rgba(255,255,255,0.08);
+  --white: #f0ede8;
+  --muted: rgba(240,237,232,0.45);
+  --orange: #e8622a;
+  --orange2: #f07840;
+  --display: 'Bebas Neue', Impact, sans-serif;
+  --head: 'Syne', sans-serif;
+  --body: 'DM Sans', sans-serif;
+}
+
+html { scroll-behavior: smooth; }
+body { background: var(--bg); color: var(--white); font-family: var(--body); font-weight: 300; overflow-x: hidden; cursor: none; }
+a { text-decoration: none; color: inherit; }
+
+/* CUSTOM CURSOR */
+#cursor {
+  width: 12px; height: 12px;
+  background: var(--orange);
+  border-radius: 50%;
+  position: fixed; top: 0; left: 0;
+  pointer-events: none;
+  z-index: 9999;
+  transform: translate(-50%, -50%);
+  transition: transform 0.1s, width 0.3s, height 0.3s, background 0.3s;
+  mix-blend-mode: normal;
+}
+#cursor-ring {
+  width: 36px; height: 36px;
+  border: 1px solid rgba(232,98,42,0.5);
+  border-radius: 50%;
+  position: fixed; top: 0; left: 0;
+  pointer-events: none;
+  z-index: 9998;
+  transform: translate(-50%, -50%);
+  transition: all 0.15s ease;
+}
+body:hover #cursor { opacity: 1; }
+
+/* GRID LINES BACKGROUND */
+.grid-bg {
+  position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background-image:
+    linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px);
+  background-size: 80px 80px;
+}
+
+/* NAV */
+nav {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  padding: 0 40px;
+  height: 70px;
+  border-bottom: 1px solid var(--border);
+  background: rgba(12,12,12,0.85);
+  backdrop-filter: blur(16px);
+}
+.nav-logo {
+  display: flex; align-items: center; gap: 10px;
+  font-family: var(--head);
+  font-weight: 800;
+  font-size: 18px;
+  letter-spacing: -0.5px;
+}
+.nav-logo-icon {
+  width: 32px; height: 32px;
+  background: var(--orange);
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px; font-weight: 900;
+  color: #fff;
+  font-family: var(--head);
+}
+.nav-links {
+  display: flex; gap: 0;
+  list-style: none;
+}
+.nav-links a {
+  font-family: var(--body);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.5px;
+  color: var(--muted);
+  padding: 0 20px;
+  height: 70px;
+  display: flex; align-items: center;
+  border-left: 1px solid var(--border);
+  transition: color 0.2s, background 0.2s;
+}
+.nav-links a:last-child { border-right: 1px solid var(--border); }
+.nav-links a:hover { color: var(--white); background: rgba(255,255,255,0.03); }
+.nav-right {
+  display: flex; align-items: center; justify-content: flex-end; gap: 16px;
+}
+.nav-dot {
+  width: 38px; height: 38px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer;
+  transition: border-color 0.2s;
+}
+.nav-dot:hover { border-color: var(--orange); }
+.nav-dot-inner { width: 8px; height: 8px; background: var(--white); border-radius: 50%; }
+.btn-talk {
+  background: var(--orange);
+  color: #fff;
+  font-family: var(--head);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  padding: 10px 22px;
+  border: none;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.15s;
+  border-radius: 2px;
+}
+.btn-talk:hover { background: var(--orange2); transform: translateY(-1px); }
+
+/* SIDE LABELS */
+.side-label {
+  position: fixed;
+  font-family: var(--body);
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--muted);
+  z-index: 50;
+  writing-mode: vertical-rl;
+}
+.side-label-left { left: 20px; top: 50%; transform: translateY(-50%) rotate(180deg); }
+.side-label-right { right: 20px; top: 50%; transform: translateY(-50%); }
+
+/* HERO */
+.hero {
+  min-height: 100vh;
+  display: flex; flex-direction: column; justify-content: flex-end;
+  padding: 0 80px 60px;
+  position: relative;
+  z-index: 1;
+  border-bottom: 1px solid var(--border);
+}
+
+/* Vertical grid lines in hero */
+.hero-cols {
+  position: absolute; inset: 0;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  pointer-events: none;
+}
+.hero-col { border-right: 1px solid var(--border); }
+.hero-col:first-child { border-left: 1px solid var(--border); }
+
+/* Circle image placeholder */
+.hero-circle {
+  position: absolute;
+  width: 420px; height: 420px;
+  border-radius: 50%;
+  overflow: hidden;
+  top: 50%; left: 55%;
+  transform: translate(-50%, -50%);
+  background: linear-gradient(135deg, #1a1a1a, #2a2a2a);
+  display: flex; align-items: center; justify-content: center;
+  z-index: 2;
+  border: 1px solid var(--border);
+}
+.hero-circle-inner {
+  width: 100%; height: 100%;
+  background:
+    radial-gradient(circle at 35% 40%, rgba(232,98,42,0.3) 0%, transparent 50%),
+    radial-gradient(circle at 70% 60%, rgba(79,142,247,0.2) 0%, transparent 50%),
+    linear-gradient(135deg, #1a1520 0%, #0c1020 100%);
+  display: flex; align-items: center; justify-content: center;
+  position: relative;
+}
+
+/* Animated doc stack inside circle */
+.circle-doc {
+  position: absolute;
+  background: rgba(255,255,255,0.04);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 6px;
+}
+.circle-doc-1 { width: 140px; height: 180px; transform: rotate(-8deg); animation: docSway 5s ease-in-out infinite; }
+.circle-doc-2 { width: 130px; height: 170px; transform: rotate(2deg); opacity: 0.6; animation: docSway 5s 0.3s ease-in-out infinite; }
+.circle-doc-3 { width: 124px; height: 165px; transform: rotate(10deg); opacity: 0.35; animation: docSway 5s 0.6s ease-in-out infinite; }
+.circle-line { height: 2px; background: rgba(232,98,42,0.5); border-radius: 1px; margin: 14px 14px 6px; }
+.circle-line.hl { background: rgba(232,98,42,0.9); }
+.circle-line.short { width: 50%; }
+.circle-badge {
+  position: absolute; bottom: 60px; right: 40px;
+  background: var(--orange); color: #fff;
+  font-family: var(--head); font-size: 10px; font-weight: 700;
+  letter-spacing: 1px; text-transform: uppercase;
+  padding: 6px 14px; border-radius: 100px;
+  animation: pulseBadge 2s ease-in-out infinite;
+}
+@keyframes docSway {
+  0%,100% { transform: rotate(-8deg) translateY(0); }
+  50% { transform: rotate(-8deg) translateY(-10px); }
+}
+@keyframes pulseBadge {
+  0%,100% { box-shadow: 0 0 0 0 rgba(232,98,42,0.5); }
+  50% { box-shadow: 0 0 0 10px rgba(232,98,42,0); }
+}
+
+/* Star decoration */
+.star {
+  position: absolute;
+  color: var(--white);
+  font-size: 32px;
+  opacity: 0.4;
+  animation: starSpin 12s linear infinite;
+}
+@keyframes starSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+/* HERO HEADLINE */
+.hero-content { position: relative; z-index: 3; }
+.hero-tag {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-family: var(--body); font-size: 11px; font-weight: 400;
+  letter-spacing: 2px; text-transform: uppercase; color: var(--muted);
+  margin-bottom: 16px;
+}
+.hero-tag-dot { width: 6px; height: 6px; background: var(--orange); border-radius: 50%; }
+
+.hero-headline {
+  font-family: var(--display);
+  font-size: clamp(72px, 10vw, 148px);
+  line-height: 0.9;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--white);
+  margin-bottom: 0;
+}
+.hero-headline .outline {
+  -webkit-text-stroke: 1.5px var(--orange);
+  color: transparent;
+}
+.hero-headline .arrow-prefix {
+  display: inline-flex; align-items: center; gap: 16px;
+}
+.hero-arrow {
+  display: inline-flex;
+  align-items: center; justify-content: center;
+  width: 80px; height: 80px;
+  border: 2px solid var(--orange);
+  border-radius: 4px;
+  font-size: 40px;
+  color: var(--orange);
+  flex-shrink: 0;
+  transition: background 0.2s;
+}
+.hero-arrow:hover { background: var(--orange); color: #fff; }
+
+.hero-bottom {
+  display: flex; align-items: flex-end; justify-content: space-between;
+  margin-top: 40px; gap: 40px;
+}
+.hero-desc {
+  font-family: var(--body);
+  font-size: 14px;
+  color: var(--muted);
+  line-height: 1.7;
+  max-width: 360px;
+}
+.hero-stats {
+  display: flex; gap: 40px; flex-shrink: 0;
+}
+.stat-item { text-align: right; }
+.stat-num {
+  font-family: var(--head);
+  font-size: 32px;
+  font-weight: 800;
+  color: var(--orange);
+  line-height: 1;
+}
+.stat-label {
+  font-family: var(--body);
+  font-size: 11px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin-top: 4px;
+}
+
+/* SECTION COMMON */
+section { position: relative; z-index: 1; }
+
+.section-label {
+  display: flex; align-items: center; gap: 12px;
+  font-family: var(--body); font-size: 10px; font-weight: 400;
+  letter-spacing: 3px; text-transform: uppercase; color: var(--muted);
+  margin-bottom: 20px;
+}
+.section-label::before {
+  content: '';
+  display: block; width: 24px; height: 1px; background: var(--orange);
+}
+
+/* ABOUT / INTRO */
+.about-section {
+  padding: 100px 80px;
+  display: grid; grid-template-columns: 1fr 1fr; gap: 80px;
+  align-items: center;
+  border-bottom: 1px solid var(--border);
+}
+.about-left h2 {
+  font-family: var(--head);
+  font-size: clamp(32px, 4vw, 56px);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -1px;
+  margin-bottom: 24px;
+}
+.about-left h2 em { font-style: italic; color: var(--orange); font-weight: 400; }
+.about-left p { font-size: 15px; color: var(--muted); line-height: 1.75; margin-bottom: 32px; }
+.btn-primary {
+  display: inline-flex; align-items: center; gap: 10px;
+  font-family: var(--head); font-size: 13px; font-weight: 700;
+  letter-spacing: 1px; text-transform: uppercase;
+  color: var(--white);
+  border: 1px solid var(--border);
+  padding: 14px 28px;
+  transition: border-color 0.2s, color 0.2s, background 0.2s;
+  cursor: pointer;
+  background: transparent;
+}
+.btn-primary:hover { border-color: var(--orange); color: var(--orange); }
+.btn-arrow { font-size: 18px; transition: transform 0.2s; }
+.btn-primary:hover .btn-arrow { transform: translate(3px, -3px); }
+
+.about-right { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
+.about-stat-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 28px 24px;
+  transition: background 0.2s;
+}
+.about-stat-card:hover { background: #1e1e1e; }
+.about-stat-card .num {
+  font-family: var(--head); font-size: 48px; font-weight: 800;
+  color: var(--white); line-height: 1; margin-bottom: 6px;
+}
+.about-stat-card .num span { color: var(--orange); }
+.about-stat-card .lbl { font-size: 12px; color: var(--muted); letter-spacing: 0.5px; }
+
+/* PIPELINE */
+.pipeline-section {
+  padding: 100px 80px;
+  border-bottom: 1px solid var(--border);
+}
+.pipeline-head {
+  display: flex; justify-content: space-between; align-items: flex-end;
+  margin-bottom: 60px;
+}
+.pipeline-head h2 {
+  font-family: var(--head);
+  font-size: clamp(28px, 3.5vw, 48px);
+  font-weight: 800; letter-spacing: -1px; line-height: 1.05;
+}
+.pipeline-head h2 em { font-style: italic; font-weight: 400; color: var(--orange); }
+.pipeline-count {
+  font-family: var(--display);
+  font-size: 80px; color: rgba(255,255,255,0.06);
+  line-height: 1;
+}
+
+.pipeline-grid {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px;
+  background: var(--border);
+  border: 1px solid var(--border);
+}
+.pipeline-card {
+  background: var(--bg);
+  padding: 36px 28px;
+  position: relative; overflow: hidden;
+  transition: background 0.3s;
+  cursor: pointer;
+}
+.pipeline-card::before {
+  content: '';
+  position: absolute; top: 0; left: 0;
+  width: 0; height: 2px;
+  background: var(--orange);
+  transition: width 0.4s ease;
+}
+.pipeline-card:hover { background: var(--surface); }
+.pipeline-card:hover::before { width: 100%; }
+.pipeline-card-num {
+  font-family: var(--display);
+  font-size: 56px; color: rgba(255,255,255,0.06);
+  line-height: 1; margin-bottom: 16px;
+  transition: color 0.3s;
+}
+.pipeline-card:hover .pipeline-card-num { color: rgba(232,98,42,0.2); }
+.pipeline-card-tag {
+  font-family: var(--body); font-size: 10px; font-weight: 500;
+  letter-spacing: 2px; text-transform: uppercase;
+  color: var(--orange); margin-bottom: 10px;
+}
+.pipeline-card h3 {
+  font-family: var(--head); font-size: 20px; font-weight: 700;
+  line-height: 1.2; margin-bottom: 12px;
+}
+.pipeline-card p {
+  font-size: 13px; color: var(--muted); line-height: 1.65;
+}
+.pipeline-card-tech {
+  display: inline-block; margin-top: 18px;
+  font-family: var(--body); font-size: 10px; font-weight: 500;
+  letter-spacing: 1px; text-transform: uppercase;
+  border: 1px solid var(--border); color: var(--muted);
+  padding: 4px 10px; border-radius: 2px;
+  transition: border-color 0.2s, color 0.2s;
+}
+.pipeline-card:hover .pipeline-card-tech { border-color: var(--orange); color: var(--orange); }
+
+/* FEATURES */
+.features-section {
+  padding: 100px 80px;
+  border-bottom: 1px solid var(--border);
+}
+.features-grid {
+  display: grid; grid-template-columns: repeat(2, 1fr); gap: 1px;
+  background: var(--border); border: 1px solid var(--border);
+}
+.feature-card {
+  background: var(--bg); padding: 44px 36px;
+  position: relative; overflow: hidden;
+  transition: background 0.3s; cursor: pointer;
+}
+.feature-card::after {
+  content: attr(data-num);
+  position: absolute; top: 20px; right: 28px;
+  font-family: var(--display); font-size: 100px;
+  color: rgba(255,255,255,0.03); line-height: 1;
+  pointer-events: none;
+}
+.feature-card:hover { background: var(--surface); }
+.feature-card-icon {
+  width: 44px; height: 44px;
+  border: 1px solid var(--border); border-radius: 4px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 20px; margin-bottom: 20px;
+  transition: border-color 0.2s, background 0.2s;
+}
+.feature-card:hover .feature-card-icon { border-color: var(--orange); background: rgba(232,98,42,0.1); }
+.feature-card h3 {
+  font-family: var(--head); font-size: 22px; font-weight: 700;
+  line-height: 1.15; margin-bottom: 12px;
+}
+.feature-card p { font-size: 14px; color: var(--muted); line-height: 1.7; }
+.confidence-pills { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 18px; }
+.cpill {
+  font-family: var(--body); font-size: 11px; font-weight: 500;
+  padding: 5px 12px; border-radius: 100px;
+  display: inline-flex; align-items: center; gap: 5px;
+}
+.cpill-dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+.cpill-h { background: rgba(52,211,153,0.1); color: #34d399; border: 1px solid rgba(52,211,153,0.2); }
+.cpill-m { background: rgba(251,191,36,0.1); color: #fbbf24; border: 1px solid rgba(251,191,36,0.2); }
+.cpill-l { background: rgba(248,113,113,0.1); color: #f87171; border: 1px solid rgba(248,113,113,0.2); }
+
+/* DEMO */
+.demo-section {
+  padding: 100px 80px;
+  display: grid; grid-template-columns: 1fr 1.1fr; gap: 80px;
+  align-items: center;
+  border-bottom: 1px solid var(--border);
+}
+.demo-left h2 {
+  font-family: var(--head); font-size: clamp(28px, 3.5vw, 48px);
+  font-weight: 800; letter-spacing: -1px; line-height: 1.05;
+  margin-bottom: 20px;
+}
+.demo-left h2 em { font-style: italic; font-weight: 400; color: var(--orange); }
+.demo-left p { font-size: 14px; color: var(--muted); line-height: 1.75; margin-bottom: 32px; }
+.demo-quote {
+  border-left: 2px solid var(--orange);
+  padding-left: 20px;
+  font-family: var(--head); font-size: 18px; font-weight: 600;
+  color: var(--white); margin: 24px 0; line-height: 1.4;
+  font-style: italic;
+}
+
+/* Demo UI */
+.demo-ui {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  overflow: hidden;
+  box-shadow: 0 40px 80px rgba(0,0,0,0.6);
+}
+.demo-bar {
+  background: #0a0a0a; padding: 12px 18px;
+  display: flex; align-items: center; gap: 7px;
+  border-bottom: 1px solid var(--border);
+}
+.db { width: 10px; height: 10px; border-radius: 50%; }
+.db1 { background: #ff5f57; } .db2 { background: #ffbd2e; } .db3 { background: #28c940; }
+.demo-bar-title { font-family: var(--body); font-size: 11px; color: rgba(255,255,255,0.2); margin-left: 10px; }
+.demo-body { padding: 22px; }
+.demo-upload-zone {
+  border: 1px dashed rgba(255,255,255,0.12);
+  padding: 18px; text-align: center;
+  margin-bottom: 16px; background: rgba(255,255,255,0.02);
+  transition: border-color 0.2s;
+}
+.demo-upload-zone:hover { border-color: var(--orange); }
+.demo-upload-zone strong { font-family: var(--head); font-size: 13px; font-weight: 600; display: block; margin-bottom: 3px; }
+.demo-upload-zone span { font-size: 11px; color: var(--muted); }
+.demo-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: rgba(232,98,42,0.1); border: 1px solid rgba(232,98,42,0.25);
+  font-size: 11px; color: var(--orange);
+  padding: 5px 12px; border-radius: 100px; margin-bottom: 16px;
+}
+.demo-row { display: flex; gap: 8px; margin-bottom: 16px; }
+.demo-row input {
+  flex: 1; background: rgba(255,255,255,0.04);
+  border: 1px solid var(--border); border-radius: 3px;
+  padding: 10px 14px; font-family: var(--body); font-size: 13px;
+  color: var(--white); outline: none;
+  transition: border-color 0.2s;
+}
+.demo-row input:focus { border-color: var(--orange); }
+.demo-row button {
+  background: var(--orange); color: #fff; border: none;
+  padding: 10px 18px; font-family: var(--head); font-size: 12px;
+  font-weight: 700; letter-spacing: 0.5px; cursor: pointer;
+  border-radius: 3px; transition: background 0.2s;
+}
+.demo-row button:hover { background: var(--orange2); }
+.demo-answer {
+  background: rgba(255,255,255,0.03);
+  border: 1px solid var(--border);
+  border-left: 2px solid var(--orange);
+  padding: 16px;
+}
+.demo-ans-label {
+  font-family: var(--body); font-size: 9px; font-weight: 500;
+  letter-spacing: 2.5px; text-transform: uppercase;
+  color: var(--orange); margin-bottom: 8px;
+}
+.demo-ans-text {
+  font-size: 13px; color: var(--white);
+  line-height: 1.65; margin-bottom: 12px;
+}
+.demo-ans-meta { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.demo-source {
+  font-family: var(--body); font-size: 10px;
+  background: rgba(255,255,255,0.05); border: 1px solid var(--border);
+  padding: 3px 10px; color: var(--muted); border-radius: 2px;
+}
+
+/* CTA */
+.cta-section {
+  padding: 100px 80px;
+  display: grid; grid-template-columns: 1fr auto; gap: 60px;
+  align-items: center;
+  border-bottom: 1px solid var(--border);
+  position: relative; overflow: hidden;
+}
+.cta-bg-text {
+  position: absolute;
+  font-family: var(--display); font-size: 200px;
+  color: rgba(255,255,255,0.025); white-space: nowrap;
+  line-height: 1; top: 50%; transform: translateY(-50%);
+  pointer-events: none; user-select: none;
+  letter-spacing: 4px;
+}
+.cta-section h2 {
+  font-family: var(--head); font-size: clamp(32px, 4vw, 60px);
+  font-weight: 800; letter-spacing: -1.5px; line-height: 1.05;
+  position: relative; z-index: 1;
+}
+.cta-section h2 em { font-style: italic; font-weight: 400; color: var(--orange); }
+.cta-btn {
+  display: flex; align-items: center; gap: 14px;
+  background: var(--orange); color: #fff;
+  font-family: var(--head); font-size: 14px; font-weight: 700;
+  letter-spacing: 1px; text-transform: uppercase;
+  padding: 20px 36px; border: none; cursor: pointer;
+  transition: background 0.2s, transform 0.15s;
+  white-space: nowrap; position: relative; z-index: 1;
+  border-radius: 3px;
+}
+.cta-btn:hover { background: var(--orange2); transform: translateY(-2px); }
+.cta-btn-arrow { font-size: 20px; }
+
+/* FOOTER */
+footer {
+  padding: 60px 80px 32px;
+  border-top: 1px solid var(--border);
+}
+.footer-top {
+  display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 48px;
+  margin-bottom: 48px;
+}
+.footer-brand .logo {
+  display: flex; align-items: center; gap: 10px;
+  font-family: var(--head); font-weight: 800; font-size: 20px;
+  margin-bottom: 16px;
+}
+.footer-brand p { font-size: 13px; color: var(--muted); line-height: 1.7; max-width: 280px; }
+.footer-col h4 {
+  font-family: var(--head); font-size: 12px; font-weight: 700;
+  letter-spacing: 1.5px; text-transform: uppercase;
+  color: var(--white); margin-bottom: 18px;
+  border-bottom: 1px solid var(--border); padding-bottom: 10px;
+}
+.footer-col ul { list-style: none; }
+.footer-col li { margin-bottom: 10px; }
+.footer-col a { font-size: 13px; color: var(--muted); transition: color 0.2s; }
+.footer-col a:hover { color: var(--orange); }
+.footer-bottom {
+  display: flex; justify-content: space-between; align-items: center;
+  padding-top: 28px; border-top: 1px solid var(--border);
+  flex-wrap: wrap; gap: 12px;
+}
+.footer-bottom p { font-size: 12px; color: rgba(255,255,255,0.25); }
+.footer-bottom-links { display: flex; gap: 24px; }
+.footer-bottom-links a { font-size: 12px; color: rgba(255,255,255,0.25); transition: color 0.2s; }
+.footer-bottom-links a:hover { color: var(--orange); }
+
+/* RESPONSIVE */
+@media (max-width: 1024px) {
+  .hero { padding: 0 40px 60px; }
+  .about-section, .pipeline-section, .features-section, .demo-section, .cta-section, footer { padding-left: 40px; padding-right: 40px; }
+  .about-section, .demo-section { grid-template-columns: 1fr; gap: 40px; }
+  .pipeline-grid { grid-template-columns: repeat(2, 1fr); }
+  .cta-section { grid-template-columns: 1fr; }
+}
+@media (max-width: 700px) {
+  .pipeline-grid, .features-grid { grid-template-columns: 1fr; }
+  .hero-circle { width: 260px; height: 260px; left: 60%; }
+  .hero-headline { font-size: 64px; }
+  .footer-top { grid-template-columns: 1fr 1fr; }
+  .about-right { grid-template-columns: 1fr; }
+  .side-label-left, .side-label-right { display: none; }
+  nav { padding: 0 20px; }
+  .nav-links { display: none; }
+}
+</style>
+</head>
+<body>
+
+<!-- CUSTOM CURSOR -->
+<div id="cursor"></div>
+<div id="cursor-ring"></div>
+
+<!-- GRID BG -->
+<div class="grid-bg"></div>
+
+<!-- SIDE LABELS -->
+<div class="side-label side-label-left">mail: docmind@ai.com &nbsp;&nbsp; call: +91 00000 00000</div>
+<div class="side-label side-label-right">docmind.ai · rag · llm · faiss</div>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-logo">
+    <div class="nav-logo-icon">D</div>
+    DOCMIND
+  </div>
+  <ul class="nav-links">
+    <li><a href="#">Home ↗</a></li>
+    <li><a href="#about">About</a></li>
+    <li><a href="#pipeline">Pipeline ↗</a></li>
+    <li><a href="#features">Features ↗</a></li>
+    <li><a href="#demo">Demo ↗</a></li>
+  </ul>
+  <div class="nav-right">
+    <div class="nav-dot"><div class="nav-dot-inner"></div></div>
+    <button class="btn-talk">Let's Build</button>
+  </div>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-cols">
+    <div class="hero-col"></div><div class="hero-col"></div>
+    <div class="hero-col"></div><div class="hero-col"></div>
+    <div class="hero-col"></div>
+  </div>
+
+  <!-- Circle visual -->
+  <div class="hero-circle">
+    <div class="hero-circle-inner">
+      <div class="circle-doc circle-doc-3">
+        <div class="circle-line"></div><div class="circle-line short"></div><div class="circle-line"></div>
+      </div>
+      <div class="circle-doc circle-doc-2">
+        <div class="circle-line"></div><div class="circle-line short"></div><div class="circle-line"></div>
+      </div>
+      <div class="circle-doc circle-doc-1">
+        <div class="circle-line hl"></div>
+        <div class="circle-line"></div><div class="circle-line short"></div>
+        <div class="circle-line hl"></div>
+        <div class="circle-line"></div>
+        <div class="circle-badge">RAG Active</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Star -->
+  <div class="star" style="top: 30%; left: 12%;">✦</div>
+
+  <div class="hero-content">
+    <div class="hero-tag"><span class="hero-tag-dot"></span> AI-Powered · Document Intelligence · Open Source</div>
+    <div class="hero-headline">
+      WE ARE <span class="outline">INTELLIGENT</span><br/>
+      <span class="arrow-prefix">
+        <span class="hero-arrow">↗</span>
+        DOCUMENT AI
+      </span>
+    </div>
+    <div class="hero-bottom">
+      <p class="hero-desc">We fuse RAG architecture with LLMs to deliver document-grounded Q&A with confidence scoring, source transparency, and zero hallucinations — built from scratch.</p>
+      <div class="hero-stats">
+        <div class="stat-item">
+          <div class="stat-num">6</div>
+          <div class="stat-label">Pipeline Steps</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-num">91<span style="font-size:18px">%</span></div>
+          <div class="stat-label">Avg. Confidence</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-num">0</div>
+          <div class="stat-label">Hallucinations</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ABOUT -->
+<section class="about-section" id="about">
+  <div class="about-left">
+    <div class="section-label">About the Project</div>
+    <h2>Not just another <em>chatbot.</em><br/>A verifiable AI.</h2>
+    <p>DocMind uses Retrieval-Augmented Generation to answer questions strictly from your uploaded documents. Unlike ChatGPT which draws from training data, every answer from DocMind is traceable to an exact chunk and page — with a confidence score so you know how much to trust it.</p>
+    <a href="#pipeline" class="btn-primary">Explore the Pipeline <span class="btn-arrow">↗</span></a>
+  </div>
+  <div class="about-right">
+    <div class="about-stat-card">
+      <div class="num">6<span>+</span></div>
+      <div class="lbl">Pipeline components</div>
+    </div>
+    <div class="about-stat-card">
+      <div class="num">3<span>×</span></div>
+      <div class="lbl">Chunking strategies</div>
+    </div>
+    <div class="about-stat-card">
+      <div class="num">∞</div>
+      <div class="lbl">Document types</div>
+    </div>
+    <div class="about-stat-card">
+      <div class="num">0</div>
+      <div class="lbl">Black-box outputs</div>
+    </div>
+  </div>
+</section>
+
+<!-- PIPELINE -->
+<section class="pipeline-section" id="pipeline">
+  <div class="pipeline-head">
+    <div>
+      <div class="section-label">How It Works</div>
+      <h2>The RAG <em>pipeline,</em><br/>step by step.</h2>
+    </div>
+    <div class="pipeline-count">06</div>
+  </div>
+  <div class="pipeline-grid">
+    <div class="pipeline-card">
+      <div class="pipeline-card-num">01</div>
+      <div class="pipeline-card-tag">Ingestion</div>
+      <h3>Upload & Extract</h3>
+      <p>Drop in any PDF, text file, or Google Drive link. PyMuPDF extracts the full content preserving structure and metadata.</p>
+      <span class="pipeline-card-tech">PyMuPDF · LangChain</span>
+    </div>
+    <div class="pipeline-card">
+      <div class="pipeline-card-num">02</div>
+      <div class="pipeline-card-tag">Processing</div>
+      <h3>Chunk & Embed</h3>
+      <p>Document split into semantic chunks. Each chunk is vectorised using HuggingFace sentence-transformers and stored in FAISS.</p>
+      <span class="pipeline-card-tech">HuggingFace · FAISS</span>
+    </div>
+    <div class="pipeline-card">
+      <div class="pipeline-card-num">03</div>
+      <div class="pipeline-card-tag">Retrieval</div>
+      <h3>Semantic Search</h3>
+      <p>User query is embedded and matched against stored vectors using cosine similarity. Top-k most relevant chunks are retrieved.</p>
+      <span class="pipeline-card-tech">Cosine Similarity</span>
+    </div>
+    <div class="pipeline-card">
+      <div class="pipeline-card-num">04</div>
+      <div class="pipeline-card-tag">Generation</div>
+      <h3>Grounded Answer</h3>
+      <p>Retrieved chunks passed as context to LLM. The model generates an answer strictly from document content — no hallucinations.</p>
+      <span class="pipeline-card-tech">GPT-4 · Mistral</span>
+    </div>
+    <div class="pipeline-card">
+      <div class="pipeline-card-num">05</div>
+      <div class="pipeline-card-tag">Evaluation</div>
+      <h3>Confidence Score</h3>
+      <p>Answer reliability rated Low / Medium / High based on chunk similarity scores and answer-context consistency checks.</p>
+      <span class="pipeline-card-tech">Scoring Engine</span>
+    </div>
+    <div class="pipeline-card">
+      <div class="pipeline-card-num">06</div>
+      <div class="pipeline-card-tag">Output</div>
+      <h3>Source + Answer</h3>
+      <p>Full answer with exact source chunk, page number, and confidence badge. Full transparency — no black box, ever.</p>
+      <span class="pipeline-card-tech">Transparent AI</span>
+    </div>
+  </div>
+</section>
+
+<!-- FEATURES -->
+<section class="features-section" id="features">
+  <div class="section-label">What Sets Us Apart</div>
+  <div class="pipeline-head" style="margin-bottom: 40px;">
+    <h2>Features that make <em>DocMind</em> different.</h2>
+  </div>
+  <div class="features-grid">
+    <div class="feature-card" data-num="01">
+      <div class="feature-card-icon">📄</div>
+      <h3>Document-Scoped Answers</h3>
+      <p>Only your uploaded documents are used as the knowledge source. What's not in the document won't appear in the answer — ever. No external knowledge, no guessing.</p>
+    </div>
+    <div class="feature-card" data-num="02">
+      <div class="feature-card-icon">🎯</div>
+      <h3>Confidence Scoring</h3>
+      <p>Every response is rated Low / Medium / High based on chunk similarity and answer consistency. Know exactly how much to trust each answer before acting on it.</p>
+      <div class="confidence-pills">
+        <span class="cpill cpill-h"><span class="cpill-dot"></span>High · 87%</span>
+        <span class="cpill cpill-m"><span class="cpill-dot"></span>Medium · 54%</span>
+        <span class="cpill cpill-l"><span class="cpill-dot"></span>Low · 23%</span>
+      </div>
+    </div>
+    <div class="feature-card" data-num="03">
+      <div class="feature-card-icon">🔍</div>
+      <h3>Full Source Transparency</h3>
+      <p>See exactly which chunk and page number each answer came from. Every response is traceable back to the original document — no black box, unlike general-purpose chatbots.</p>
+    </div>
+    <div class="feature-card" data-num="04">
+      <div class="feature-card-icon">⚡</div>
+      <h3>Pluggable Architecture</h3>
+      <p>Swap the LLM, change the vector store, tune chunk size. Built on LangChain — fully open, configurable, and extensible for any domain or enterprise use case.</p>
+    </div>
+  </div>
+</section>
+
+<!-- DEMO -->
+<section class="demo-section" id="demo">
+  <div class="demo-left">
+    <div class="section-label">Live Demo</div>
+    <h2>See <em>DocMind</em> answer your document.</h2>
+    <p>Upload a 200-page research paper and ask "What is the eligibility criteria?" — DocMind retrieves the exact section and returns a precise answer with a source reference and confidence badge.</p>
+    <div class="demo-quote">"Not just an answer — a verifiable answer."</div>
+    <p>Every response is traceable back to the original document, making DocMind ideal for academic, legal, and enterprise workflows where accuracy is non-negotiable.</p>
+  </div>
+  <div>
+    <div class="demo-ui">
+      <div class="demo-bar">
+        <div class="db db1"></div><div class="db db2"></div><div class="db db3"></div>
+        <span class="demo-bar-title">DocMind — document Q&A</span>
+      </div>
+      <div class="demo-body">
+        <div class="demo-upload-zone">
+          <strong>research_paper.pdf</strong>
+          <span>✓ 247 pages · 1,842 chunks indexed</span>
+        </div>
+        <div class="demo-chip">📎 research_paper.pdf · ready</div>
+        <div class="demo-row">
+          <input type="text" value="What is the eligibility criteria?" readonly/>
+          <button>Ask →</button>
+        </div>
+        <div class="demo-answer">
+          <div class="demo-ans-label">Answer</div>
+          <div class="demo-ans-text">Candidates must have completed a minimum of 10 years of formal education and be between 18–35 years of age at the time of application, as stated in Section 3.2.</div>
+          <div class="demo-ans-meta">
+            <span class="demo-source">📄 Page 42 · Section 3.2</span>
+            <span class="cpill cpill-h" style="font-size:10px;padding:3px 10px;"><span class="cpill-dot"></span>High · 91%</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CTA -->
+<section class="cta-section">
+  <div class="cta-bg-text">DOCMIND</div>
+  <h2>Ready to make your documents <em>talk back?</em></h2>
+  <button class="cta-btn">Get Started <span class="cta-btn-arrow">↗</span></button>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-top">
+    <div class="footer-brand">
+      <div class="logo">
+        <div class="nav-logo-icon">D</div>
+        DOCMIND
+      </div>
+      <p>An AI-powered document Q&A system built on Retrieval-Augmented Generation. Transparent, reliable, and fully open source.</p>
+    </div>
+    <div class="footer-col">
+      <h4>Navigate</h4>
+      <ul>
+        <li><a href="#">Home</a></li>
+        <li><a href="#about">About</a></li>
+        <li><a href="#pipeline">Pipeline</a></li>
+        <li><a href="#features">Features</a></li>
+        <li><a href="#demo">Demo</a></li>
+      </ul>
+    </div>
+    <div class="footer-col">
+      <h4>Project</h4>
+      <ul>
+        <li><a href="#">GitHub</a></li>
+        <li><a href="#">Documentation</a></li>
+        <li><a href="#">About</a></li>
+        <li><a href="#">Contact</a></li>
+      </ul>
+    </div>
+    <div class="footer-col">
+      <h4>Built With</h4>
+      <ul>
+        <li><a href="#">LangChain</a></li>
+        <li><a href="#">FAISS</a></li>
+        <li><a href="#">FastAPI</a></li>
+        <li><a href="#">HuggingFace</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="footer-bottom">
+    <p>© 2026 DocMind · Avneesh Joshi · EN23CS301238 · Supervisor: Prof. Priyanka Jain</p>
+    <div class="footer-bottom-links">
+      <a href="#">Privacy</a>
+      <a href="#">Terms</a>
+      <a href="#">Legal</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+  // ============================================================
+  // DocMind — API Integration Layer (v3 — reset + fresh-upload flow)
+  // ============================================================
+  const API_BASE = document.querySelector('meta[name="api-url"]')?.content
+    || 'http://localhost:8000';
+
+  // In-memory chat history — cleared on every new upload or reset
+  const chatHistory = [];
+
+  // ── API helpers ────────────────────────────────────────────────────────────
+
+  async function uploadDocument(file) {
+    const form = new FormData();
+    form.append('file', file);
+    const res = await fetch(`${API_BASE}/api/upload`, { method: 'POST', body: form });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || `Upload failed: ${res.status}`);
+    }
+    return res.json();
+  }
+
+  async function queryDocument(query) {
+    const res = await fetch(`${API_BASE}/api/query`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query, chat_history: chatHistory }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || `Query failed: ${res.status}`);
+    }
+    return res.json();
+  }
+
+  // POST reset (not DELETE) — works without CORS preflight complications
+  async function resetBackend() {
+    const res = await fetch(`${API_BASE}/api/reset`, { method: 'POST' });
+    if (!res.ok) throw new Error(`Reset failed: ${res.status}`);
+    return res.json();
+  }
+
+  async function getStatus() {
+    const res = await fetch(`${API_BASE}/api/status`);
+    if (!res.ok) throw new Error(`Status failed: ${res.status}`);
+    return res.json();
+  }
+
+  // ── UI state helpers ────────────────────────────────────────────────────────
+
+  function setUploadZoneIdle(uploadZone) {
+    if (!uploadZone) return;
+    uploadZone.querySelector('strong').textContent = 'Drop PDF or TXT here';
+    uploadZone.querySelector('span').textContent   = 'Click to browse · Max 50 MB';
+    uploadZone.style.opacity = '1';
+    uploadZone.style.cursor  = 'pointer';
+  }
+
+  function setUploadZoneReady(uploadZone, filename, pages, chunks) {
+    if (!uploadZone) return;
+    uploadZone.querySelector('strong').textContent = filename;
+    uploadZone.querySelector('span').textContent   =
+      `✓ ${pages} pages · ${chunks} chunks indexed`;
+  }
+
+  // ── Boot: sync UI with real backend state on every page load ───────────────
+  // This fixes the "file ready" lock after a refresh — the UI now reads ground
+  // truth from the backend instead of relying on stale in-memory JS state.
+  async function syncStatusOnLoad(uploadZone, chip) {
+    try {
+      const s = await getStatus();
+      if (s.has_documents && s.active_document) {
+        if (uploadZone) {
+          uploadZone.querySelector('strong').textContent = s.active_document;
+          uploadZone.querySelector('span').textContent   =
+            `✓ ${s.indexed_chunks} chunks indexed`;
+        }
+        if (chip) chip.textContent = `📎 ${s.active_document} · ready`;
+      } else {
+        setUploadZoneIdle(uploadZone);
+        if (chip) chip.textContent = '📎 No document loaded';
+      }
+    } catch (_) {
+      // Backend not reachable yet — show idle state
+      setUploadZoneIdle(uploadZone);
+    }
+  }
+
+  // ── Main UI wiring ──────────────────────────────────────────────────────────
+  document.addEventListener('DOMContentLoaded', () => {
+    const uploadZone = document.querySelector('.demo-upload-zone');
+    const answerText = document.querySelector('.demo-ans-text');
+    const answerMeta = document.querySelector('.demo-ans-meta');
+    const queryInput = document.querySelector('.demo-row input');
+    const askBtn     = document.querySelector('.demo-row button');
+    const ctaBtn     = document.querySelector('.cta-btn');
+    const chip       = document.querySelector('.demo-chip');
+
+    // Sync UI state from backend on load — prevents stale "file ready" display
+    syncStatusOnLoad(uploadZone, chip);
+
+    // ── Hidden file input ──────────────────────────────────────────────────
+    const fileInput = Object.assign(document.createElement('input'), {
+      type: 'file', accept: '.pdf,.txt,.md', style: 'display:none'
+    });
+    document.body.appendChild(fileInput);
+
+    // ── Upload zone click → file picker ───────────────────────────────────
+    if (uploadZone) {
+      uploadZone.style.cursor = 'pointer';
+      uploadZone.title = 'Click to upload a new PDF or TXT — replaces current document';
+      uploadZone.addEventListener('click', () => fileInput.click());
+    }
+
+    // ── File selected: upload (backend auto-resets old data) ──────────────
+    fileInput.addEventListener('change', async () => {
+      const file = fileInput.files[0];
+      if (!file) return;
+      console.log('UPLOAD CLICKED', file.name);
+
+      // Clear local chat history — new document = fresh session
+      chatHistory.length = 0;
+
+      if (uploadZone) {
+        uploadZone.querySelector('strong').textContent = file.name;
+        uploadZone.querySelector('span').textContent   = 'Uploading & indexing…';
+        uploadZone.style.opacity = '0.7';
+        uploadZone.style.cursor  = 'wait';
+      }
+
+      try {
+        const data = await uploadDocument(file);
+
+        setUploadZoneReady(uploadZone, data.filename, data.pages_extracted, data.chunks_created);
+        if (uploadZone) {
+          uploadZone.style.opacity = '1';
+          uploadZone.style.cursor  = 'pointer';
+        }
+        if (chip) chip.textContent = `📎 ${data.filename} · ready`;
+
+        // Clear previous answer when a new doc is loaded
+        if (answerText) answerText.textContent = 'Ask a question to get started.';
+        if (answerMeta) answerMeta.innerHTML   = '';
+
+      } catch (e) {
+        if (uploadZone) {
+          uploadZone.querySelector('span').textContent = `Upload failed: ${e.message}`;
+          uploadZone.style.opacity = '1';
+          uploadZone.style.cursor  = 'pointer';
+        }
+      }
+
+      // Reset the file input so the same file can be re-uploaded if needed
+      fileInput.value = '';
+    });
+
+    // ── Ask button ─────────────────────────────────────────────────────────
+    if (queryInput) queryInput.removeAttribute('readonly');
+
+    if (askBtn) {
+      const handleAsk = async () => {
+        const q = queryInput ? queryInput.value.trim() : '';
+        if (!q) return;
+        console.log('QUERY CLICKED', q);
+        askBtn.textContent = '…';
+        askBtn.disabled    = true;
+        try {
+          const data = await queryDocument(q);
+
+          if (answerText) answerText.textContent = data.answer;
+          if (answerMeta) {
+            const src = data.sources?.[0];
+            const page = src ? `📄 Page ${src.page}` : '📄 —';
+            const conf = data.confidence || 'Medium';
+            const pct  = data.confidence_score != null
+              ? ` · ${Math.round(data.confidence_score * 100)}%` : '';
+            const cls  = conf === 'High' ? 'cpill-h' : conf === 'Low' ? 'cpill-l' : 'cpill-m';
+            answerMeta.innerHTML = `
+              <span class="demo-source">${page}</span>
+              <span class="cpill ${cls}" style="font-size:10px;padding:3px 10px;">
+                <span class="cpill-dot"></span>${conf}${pct}
+              </span>`;
+          }
+
+          // Persist turn to chat history (cap at 20 entries = 10 exchanges)
+          chatHistory.push({ role: 'user',      content: q           });
+          chatHistory.push({ role: 'assistant', content: data.answer });
+          while (chatHistory.length > 20) chatHistory.shift();
+
+        } catch (e) {
+          if (answerText) answerText.textContent = `Error: ${e.message}`;
+        } finally {
+          askBtn.textContent = 'Ask →';
+          askBtn.disabled    = false;
+        }
+      };
+
+      askBtn.addEventListener('click', handleAsk);
+      if (queryInput) {
+        queryInput.addEventListener('keydown', e => {
+          if (e.key === 'Enter' && !askBtn.disabled) handleAsk();
+        });
+      }
+    }
+
+    // ── CTA button scrolls to demo ─────────────────────────────────────────
+    if (ctaBtn) {
+      ctaBtn.addEventListener('click', () => {
+        const demo = document.querySelector('.demo-ui');
+        if (demo) demo.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+    }
+
+    // Reset: any [data-action='reset'] element calls resetBackend()
+    document.querySelectorAll('[data-action="reset"]').forEach(function(btn) {
+      btn.addEventListener('click', async function() {
+        console.log('RESET CLICKED');
+        try {
+          await resetBackend();
+          chatHistory.length = 0;
+          setUploadZoneIdle(uploadZone);
+          if (chip)       chip.textContent      = '📎 No document loaded';
+          if (answerText) answerText.textContent = 'Document cleared. Upload a new file.';
+          if (answerMeta) answerMeta.innerHTML   = '';
+          if (queryInput) queryInput.value       = '';
+          console.log('RESET complete');
+        } catch(e) { console.error('RESET failed:', e.message); }
+      });
+    });
+
+    // Double-click upload zone = reset session
+    if (uploadZone) {
+      uploadZone.addEventListener('dblclick', async function(ev) {
+        ev.stopPropagation();
+        console.log('RESET CLICKED (dblclick upload zone)');
+        try {
+          await resetBackend();
+          chatHistory.length = 0;
+          setUploadZoneIdle(uploadZone);
+          if (chip)       chip.textContent      = '📎 No document loaded';
+          if (answerText) answerText.textContent = 'Document cleared. Upload a new file.';
+          if (answerMeta) answerMeta.innerHTML   = '';
+          console.log('RESET complete');
+        } catch(e) { console.error('RESET failed:', e.message); }
+      });
+    }
+
+  });
+</script>
+
+</body>
+</html>

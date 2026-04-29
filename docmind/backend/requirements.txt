@@ -1,0 +1,36 @@
+# ============================================================
+# DocMind — RAG Backend  |  requirements.txt
+# Tested on Python 3.10 / 3.11 / 3.12
+# ============================================================
+
+# ── Web framework ────────────────────────────────────────────
+fastapi==0.111.0
+uvicorn[standard]==0.29.0
+python-multipart==0.0.9          # required for FastAPI file uploads
+
+# ── PDF extraction ───────────────────────────────────────────
+pymupdf==1.24.3                  # PyMuPDF — primary PDF parser
+pdfplumber==0.11.1               # fallback PDF parser
+
+# ── Text chunking ────────────────────────────────────────────
+langchain==0.2.1
+langchain-community==0.2.1
+
+# ── Embeddings (HuggingFace) ─────────────────────────────────
+sentence-transformers==3.0.1
+torch==2.3.0                     # CPU build; for GPU: torch==2.3.0+cu121
+transformers==4.41.2
+
+# ── Vector database ──────────────────────────────────────────
+faiss-cpu==1.8.0                 # use faiss-gpu for CUDA environments
+
+# ── Numerical ────────────────────────────────────────────────
+numpy==1.26.4
+
+# ── OpenAI (optional — only required if OPENAI_API_KEY is set) ─
+openai==1.30.3
+
+# ── Utilities ────────────────────────────────────────────────
+pydantic==2.7.1
+python-dotenv==1.0.1             # load .env file automatically
+httpx==0.27.0                    # async HTTP client (used by FastAPI test client)
